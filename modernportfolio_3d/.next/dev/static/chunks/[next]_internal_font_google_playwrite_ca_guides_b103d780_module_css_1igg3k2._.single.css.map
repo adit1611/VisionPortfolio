@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 1, "column": 0}, "map": {"version":3,"sources":["turbopack:///[next]/internal/font/google/playwrite_ca_guides_b103d780.module.css"],"sourcesContent":["/* fallback */\n@font-face {\n  font-family: 'Playwrite CA Guides';\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n  src: url(@vercel/turbopack-next/internal/font/google/font?{%22url%22:%22https://fonts.gstatic.com/s/playwritecaguides/v1/MjQamj1kuP_soQ3o-rysO9Ci_8oJlIUUInIh27Te.woff2%22,%22preload%22:false,%22has_size_adjust%22:false}) format('woff2');\n}\n.className {\n    font-family: 'Playwrite CA Guides';\n    font-weight: 400;\nfont-style: normal;\n\n}\n.variable {\n    --font-playCA: 'Playwrite CA Guides';\n}\n"],"names":[],"mappings":"AACA;;;;;;;;AAOA;;;;;;AAMA","ignoreList":[0]}}]
+}

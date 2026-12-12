@@ -1,0 +1,199 @@
+<svg viewBox="0 0 1024 640" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg" style="background: #1b2024; font-family: -apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <!-- Window Drop Shadow -->
+    <filter id="ld-shadow" x="30" y="15" width="964" height="610" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="24" stdDeviation="30" flood-color="#000000" flood-opacity="0.65" />
+      <feDropShadow dx="0" dy="4" stdDeviation="10" flood-color="#000000" flood-opacity="0.4" />
+    </filter>
+
+    <!-- Cursor Tag Shadow -->
+    <filter id="ld-tag-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.3" />
+    </filter>
+  </defs>
+
+  <g filter="url(#ld-shadow)">
+    <!-- Window Outer Shell -->
+    <rect x="72" y="48" width="880" height="536" rx="14" fill="#131722" stroke="#22293a" stroke-width="1.2" />
+
+    <!-- Browser Titlebar -->
+    <path d="M 72 62 A 14 14 0 0 1 86 48 L 938 48 A 14 14 0 0 1 952 62 L 952 86 L 72 86 Z" fill="#181e2b" />
+    <line x1="72" y1="86" x2="952" y2="86" stroke="#222b3d" stroke-width="1" />
+
+    <!-- macOS Traffic Light Buttons -->
+    <circle cx="98" cy="67" r="5" fill="#ef4444" />
+    <circle cx="114" cy="67" r="5" fill="#f59e0b" />
+    <circle cx="130" cy="67" r="5" fill="#10b981" />
+
+    <!-- Top Address Bar -->
+    <rect x="330" y="55" width="360" height="24" rx="6" fill="#121722" stroke="#263147" stroke-width="1" />
+    <path d="M 466 68 L 466 65 C 466 63.5 467.5 62 469 62 C 470.5 62 472 63.5 472 65 L 472 68 Z" stroke="#64748b" stroke-width="1" fill="none" />
+    <rect x="464" y="67" width="10" height="7" rx="1.5" fill="#64748b" />
+    <text x="480" y="71.5" fill="#94a3b8" font-size="10.5">livedoc.dev</text>
+
+    <!-- APP HEADER BAR -->
+    <g transform="translate(90, 110)">
+      <!-- Hamburger Icon -->
+      <line x1="2" y1="2" x2="18" y2="2" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" />
+      <line x1="2" y1="7" x2="18" y2="7" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" />
+      <line x1="2" y1="12" x2="18" y2="12" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" />
+
+      <!-- Brand Name -->
+      <text x="32" y="11" fill="#ffffff" font-size="17" font-weight="700">LiveDoc</text>
+
+      <!-- Active Collaborators Stack -->
+      <g transform="translate(670, -4)">
+        <circle cx="0" cy="12" r="11" fill="#38bdf8" stroke="#131722" stroke-width="2" />
+        <text x="0" y="15" fill="#ffffff" font-size="9" font-weight="700" text-anchor="middle">JD</text>
+        
+        <circle cx="18" cy="12" r="11" fill="#f43f5e" stroke="#131722" stroke-width="2" />
+        <text x="18" y="15" fill="#ffffff" font-size="9" font-weight="700" text-anchor="middle">SP</text>
+
+        <circle cx="36" cy="12" r="11" fill="#eab308" stroke="#131722" stroke-width="2" />
+        <text x="36" y="15" fill="#ffffff" font-size="9" font-weight="700" text-anchor="middle">AK</text>
+
+        <circle cx="54" cy="12" r="11" fill="#ec4899" stroke="#131722" stroke-width="2" />
+        <text x="54" y="15" fill="#ffffff" font-size="9" font-weight="700" text-anchor="middle">RM</text>
+
+        <circle cx="72" cy="12" r="11" fill="#1e293b" stroke="#131722" stroke-width="2" />
+        <text x="72" y="15.5" fill="#94a3b8" font-size="11" text-anchor="middle">+</text>
+
+        <circle cx="94" cy="12" r="11" fill="#1e293b" stroke="#131722" stroke-width="2" />
+        <circle cx="94" cy="10" r="3.5" fill="#94a3b8" />
+        <path d="M 89 18 C 89 15 91 14 94 14 C 97 14 99 15 99 18" fill="#94a3b8" />
+      </g>
+    </g>
+
+    <!-- FORMATTING TOOLBAR -->
+    <g transform="translate(90, 140)">
+      <rect x="0" y="0" width="670" height="34" rx="7" fill="#161b26" stroke="#252d3d" stroke-width="1" />
+      
+      <!-- Undo / Redo -->
+      <path d="M 16 17 C 16 13 18 11 22 11 L 28 11 M 20 8 L 16 11 L 20 14" stroke="#64748b" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      <path d="M 46 17 C 46 13 44 11 40 11 L 34 11 M 42 8 L 46 11 L 42 14" stroke="#64748b" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+
+      <!-- Font Selector -->
+      <rect x="62" y="6" width="105" height="22" rx="4" fill="#1c2333" stroke="#2d374d" stroke-width="0.8" />
+      <text x="74" y="21" fill="#cbd5e1" font-size="11">Font</text>
+      <polyline points="152,15 156,19 160,15" stroke="#94a3b8" stroke-width="1.2" fill="none" />
+
+      <!-- Size Selector -->
+      <rect x="175" y="6" width="55" height="22" rx="4" fill="#1c2333" stroke="#2d374d" stroke-width="0.8" />
+      <text x="187" y="21" fill="#cbd5e1" font-size="11">15</text>
+      <polyline points="214,15 218,19 222,15" stroke="#94a3b8" stroke-width="1.2" fill="none" />
+
+      <!-- Text Modifiers: B, I, U, A, Marker -->
+      <text x="254" y="22" fill="#e2e8f0" font-size="13" font-weight="800">B</text>
+      <text x="278" y="22" fill="#e2e8f0" font-size="13" font-weight="700" font-style="italic">I</text>
+      <text x="302" y="22" fill="#e2e8f0" font-size="13" font-weight="700" text-decoration="underline">U</text>
+      <text x="328" y="22" fill="#e2e8f0" font-size="13" font-weight="700">A</text>
+
+      <!-- Highlighter Icon with Yellow Bar -->
+      <g transform="translate(350, 9)">
+        <path d="M 4 2 L 12 10 L 8 14 L 0 6 Z" fill="#94a3b8" />
+        <rect x="0" y="14" width="14" height="2.5" rx="1" fill="#eab308" />
+      </g>
+
+      <!-- Alignment & Lists -->
+      <line x1="380" y1="7" x2="380" y2="27" stroke="#252d3d" stroke-width="1" />
+      <g transform="translate(395, 11)" stroke="#94a3b8" stroke-width="1.3">
+        <line x1="0" y1="2" x2="14" y2="2" />
+        <line x1="0" y1="6" x2="9" y2="6" />
+        <line x1="0" y1="10" x2="12" y2="10" />
+      </g>
+      <g transform="translate(425, 11)" stroke="#94a3b8" stroke-width="1.3">
+        <circle cx="2" cy="2" r="1" fill="#94a3b8" /><line x1="6" y1="2" x2="14" y2="2" />
+        <circle cx="2" cy="6" r="1" fill="#94a3b8" /><line x1="6" y1="6" x2="14" y2="6" />
+        <circle cx="2" cy="10" r="1" fill="#94a3b8" /><line x1="6" y1="10" x2="14" y2="10" />
+      </g>
+    </g>
+
+    <!-- ================= CANVAS DOCUMENT / CODE SKELETON ================= -->
+    <rect x="90" y="190" width="844" height="370" rx="10" fill="#0f131c" stroke="#1d2433" stroke-width="1" />
+
+    <!-- Code / Text Line Blocks -->
+    <g transform="translate(190, 230)">
+      <!-- Line 1 -->
+      <rect x="0" y="0" width="80" height="10" rx="5" fill="#334155" />
+
+      <!-- Line 2 -->
+      <rect x="0" y="24" width="60" height="10" rx="5" fill="#38bdf8" />
+      <rect x="68" y="24" width="60" height="10" rx="5" fill="#475569" />
+      <rect x="136" y="24" width="45" height="10" rx="5" fill="#f43f5e" opacity="0.8" />
+
+      <!-- Line 3 -->
+      <rect x="0" y="50" width="180" height="10" rx="5" fill="#334155" />
+      <rect x="188" y="50" width="140" height="10" rx="5" fill="#334155" />
+
+      <!-- Line 4 -->
+      <rect x="25" y="74" width="45" height="10" rx="5" fill="#0284c7" />
+      <rect x="76" y="74" width="220" height="10" rx="5" fill="#334155" />
+
+      <!-- Line 5 -->
+      <rect x="45" y="98" width="140" height="10" rx="5" fill="#475569" />
+      <rect x="195" y="98" width="90" height="10" rx="5" fill="#2dd4bf" />
+      <rect x="292" y="98" width="55" height="10" rx="5" fill="#ec4899" opacity="0.7" />
+
+      <!-- Line 6 -->
+      <rect x="45" y="122" width="240" height="10" rx="5" fill="#334155" />
+      <rect x="292" y="122" width="130" height="10" rx="5" fill="#334155" />
+
+      <!-- Line 7 -->
+      <rect x="45" y="146" width="110" height="10" rx="5" fill="#334155" />
+
+      <!-- Line 8 -->
+      <rect x="15" y="170" width="230" height="10" rx="5" fill="#334155" />
+      <rect x="252" y="170" width="140" height="10" rx="5" fill="#334155" />
+
+      <!-- Line 9 -->
+      <rect x="40" y="194" width="310" height="10" rx="5" fill="#334155" />
+
+      <!-- Line 10 -->
+      <rect x="40" y="218" width="140" height="10" rx="5" fill="#334155" />
+
+      <!-- Line 11 -->
+      <rect x="12" y="242" width="60" height="10" rx="5" fill="#f43f5e" opacity="0.75" />
+      <rect x="78" y="242" width="110" height="10" rx="5" fill="#334155" />
+
+      <!-- Line 12 -->
+      <rect x="0" y="266" width="80" height="10" rx="5" fill="#475569" />
+      <!-- Line 13 -->
+      <rect x="0" y="290" width="95" height="10" rx="5" fill="#475569" />
+      <!-- Line 14 -->
+      <rect x="0" y="314" width="65" height="10" rx="5" fill="#334155" />
+
+      <!-- ================= MULTIPLAYER CURSORS ================= -->
+
+      <!-- 1. Alerx (Top Right - Mint/Teal) -->
+      <g transform="translate(370, 72)" filter="url(#ld-tag-shadow)">
+        <polygon points="0,0 3,18 7,13 14,19 18,15 11,10 17,8" fill="#5eead4" stroke="#042f2e" stroke-width="1.2" />
+        <rect x="16" y="8" width="64" height="24" rx="12" fill="#5eead4" />
+        <text x="48" y="24" fill="#042f2e" font-size="11.5" font-weight="700" text-anchor="middle">Alerx</text>
+      </g>
+
+      <!-- 2. Alex (Center - Cyan) -->
+      <g transform="translate(110, 110)" filter="url(#ld-tag-shadow)">
+        <polygon points="0,0 3,18 7,13 14,19 18,15 11,10 17,8" fill="#38bdf8" stroke="#082f49" stroke-width="1.2" />
+        <rect x="16" y="8" width="58" height="24" rx="12" fill="#38bdf8" />
+        <text x="45" y="24" fill="#082f49" font-size="11.5" font-weight="700" text-anchor="middle">Alex</text>
+      </g>
+
+      <!-- 3. Sarah (Mid Right - Coral Pink) -->
+      <g transform="translate(340, 205)" filter="url(#ld-tag-shadow)">
+        <polygon points="0,0 3,18 7,13 14,19 18,15 11,10 17,8" fill="#fb7185" stroke="#4c0519" stroke-width="1.2" />
+        <rect x="16" y="8" width="68" height="24" rx="12" fill="#fb7185" />
+        <text x="50" y="24" fill="#4c0519" font-size="11.5" font-weight="700" text-anchor="middle">Sarah</text>
+      </g>
+
+      <!-- 4. Sanish (Bottom Left - Violet/Purple) -->
+      <g transform="translate(65, 235)" filter="url(#ld-tag-shadow)">
+        <polygon points="0,0 3,18 7,13 14,19 18,15 11,10 17,8" fill="#a855f7" stroke="#3b0764" stroke-width="1.2" />
+        <rect x="16" y="16" width="76" height="25" rx="12.5" fill="#8b5cf6" />
+        <text x="54" y="32" fill="#ffffff" font-size="12" font-weight="700" text-anchor="middle">Sanish</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- 4-point star accent -->
+  <path d="M 915 540 Q 915 552 927 552 Q 915 552 915 564 Q 915 552 903 552 Q 915 552 915 540 Z" fill="#64748b" opacity="0.6" />
+</svg>

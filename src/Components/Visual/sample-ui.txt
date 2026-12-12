@@ -1,0 +1,1625 @@
+"use client";
+
+import React, {
+  useRef,
+  useMemo,
+  useState,
+  useCallback,
+  Suspense,
+  useEffect,
+} from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { OrbitControls, Html, useTexture } from "@react-three/drei";
+import * as THREE from "three";
+import { cn } from "@/lib/utils";
+
+// ============================================================================
+// Types
+// ============================================================================
+
+export interface GlobeMarker {
+  lat: number;
+  lng: number;
+  src: string;
+  label?: string;
+  size?: number;
+}
+
+export interface Globe3DConfig {
+  /** Globe radius */
+  radius?: number;
+
+  /** Globe base color / tint */
+  globeColor?: string;
+
+  /** URL to the Earth texture map */
+  textureUrl?: string;
+
+  /** URL to the bump/elevation map for terrain */
+  bumpMapUrl?: string;
+
+  /** Whether to show atmosphere glow */
+  showAtmosphere?: boolean;
+
+  /** Atmosphere color */
+  atmosphereColor?: string;
+
+  /** Atmosphere intensity */
+  atmosphereIntensity?: number;
+
+  /** Atmosphere blur/softness */
+  atmosphereBlur?: number;
+
+  /** Terrain bump scale */
+  bumpScale?: number;
+
+  /** Auto rotate speed (0 = disabled) */
+  autoRotateSpeed?: number;
+
+  /** Enable zoom */
+  enableZoom?: boolean;
+
+  /** Enable pan */
+  enablePan?: boolean;
+
+  /** Min zoom distance */
+  minDistance?: number;
+
+  /** Max zoom distance */
+  maxDistance?: number;
+
+  /** Initial rotation */
+  initialRotation?: {
+    x: number;
+    y: number;
+  };
+
+  /** Marker default size */
+  markerSize?: number;
+
+  /** Show wireframe overlay */
+  showWireframe?: boolean;
+
+  /** Wireframe color */
+  wireframeColor?: string;
+
+  /** Ambient light intensity */
+  ambientIntensity?: number;
+
+  /** Point light intensity */
+  pointLightIntensity?: number;
+
+  /** Background color (null for transparent) */
+  backgroundColor?: string | null;
+}
+
+interface Globe3DProps {
+  /** Array of markers to display on the globe */
+  markers?: GlobeMarker[];
+
+  /** Globe configuration */
+  config?: Globe3DConfig;
+
+  /** Additional CSS classes */
+  className?: string;
+
+  /** Callback when a marker is clicked */
+  onMarkerClick?: (marker: GlobeMarker) => void;
+
+  /** Callback when a marker is hovered */
+  onMarkerHover?: (marker: GlobeMarker | null) => void;
+}
+
+// ============================================================================
+// Constants - Earth Texture URLs
+// ============================================================================
+
+const DEFAULT_EARTH_TEXTURE =
+  "https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg";
+
+const DEFAULT_BUMP_TEXTURE =
+  "https://unpkg.com/three-globe@2.31.0/example/img/earth-topology.png";
+
+// ============================================================================
+// Utility Functions
+// ============================================================================
+
+/**
+ * Convert latitude/longitude to 3D Cartesian coordinates.
+ */
+function latLngToVector3(
+  lat: number,
+  lng: number,
+  radius: number,
+): THREE.Vector3 {
+  const phi = (90 - lat) * (Math.PI / 180);
+  const theta = (lng + 180) * (Math.PI / 180);
+
+  const x = -(radius * Math.sin(phi) * Math.cos(theta));
+  const z = radius * Math.sin(phi) * Math.sin(theta);
+  const y = radius * Math.cos(phi);
+
+  return new THREE.Vector3(x, y, z);
+}
+
+// ============================================================================
+// Marker Component
+// ============================================================================
+
+interface MarkerProps {
+  marker: GlobeMarker;
+  radius: number;
+  defaultSize: number;
+  onClick?: (marker: GlobeMarker) => void;
+  onHover?: (marker: GlobeMarker | null) => void;
+}
+
+function Marker({
+  marker,
+  radius,
+  defaultSize,
+  onClick,
+  onHover,
+}: MarkerProps) {
+  const [hovered, setHovered] = useState(false);
+
+  const groupRef = useRef<THREE.Group>(null);
+  const imageGroupRef = useRef<THREE.Group>(null);
+
+  const { camera } = useThree();
+
+  // Reusable vector objects.
+  // Avoid creating THREE.Vector3 objects every frame.
+  const worldPosition = useRef(new THREE.Vector3());
+  const markerDirection = useRef(new THREE.Vector3());
+  const cameraDirection = useRef(new THREE.Vector3());
+
+  // --------------------------------------------------------------------------
+  // Marker positions
+  // --------------------------------------------------------------------------
+
+  const surfacePosition = useMemo(() => {
+    return latLngToVector3(marker.lat, marker.lng, radius * 1.001);
+  }, [marker.lat, marker.lng, radius]);
+
+  const topPosition = useMemo(() => {
+    return latLngToVector3(marker.lat, marker.lng, radius * 1.18);
+  }, [marker.lat, marker.lng, radius]);
+
+  const lineHeight = topPosition.distanceTo(surfacePosition);
+
+  // --------------------------------------------------------------------------
+  // Marker visibility
+  // --------------------------------------------------------------------------
+
+  useFrame(() => {
+    if (!imageGroupRef.current || !groupRef.current) return;
+
+    imageGroupRef.current.getWorldPosition(worldPosition.current);
+
+    markerDirection.current
+      .copy(worldPosition.current)
+      .normalize();
+
+    cameraDirection.current
+      .copy(camera.position)
+      .normalize();
+
+    const dot = markerDirection.current.dot(cameraDirection.current);
+
+    // Directly update Three.js visibility.
+    // Do NOT use React state inside useFrame().
+    groupRef.current.visible = dot > 0.1;
+  });
+
+  // --------------------------------------------------------------------------
+  // Events
+  // --------------------------------------------------------------------------
+
+  const handlePointerEnter = useCallback(() => {
+    setHovered(true);
+    onHover?.(marker);
+  }, [marker, onHover]);
+
+  const handlePointerLeave = useCallback(() => {
+    setHovered(false);
+    onHover?.(null);
+  }, [onHover]);
+
+  const handleClick = useCallback(() => {
+    onClick?.(marker);
+  }, [marker, onClick]);
+
+  // --------------------------------------------------------------------------
+  // Line orientation
+  // --------------------------------------------------------------------------
+
+  const { lineCenter, lineQuaternion } = useMemo(() => {
+    const center = surfacePosition.clone().lerp(topPosition, 0.5);
+
+    const direction = topPosition
+      .clone()
+      .sub(surfacePosition)
+      .normalize();
+
+    const quaternion = new THREE.Quaternion();
+
+    quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      direction,
+    );
+
+    return {
+      lineCenter: center,
+      lineQuaternion: quaternion,
+    };
+  }, [surfacePosition, topPosition]);
+
+  // --------------------------------------------------------------------------
+  // Marker size
+  // --------------------------------------------------------------------------
+
+  const markerSize = marker.size ?? defaultSize;
+
+  // Convert globe-relative size into a reasonable CSS size.
+  const markerPixelSize = Math.max(6, markerSize * 100);
+
+  // --------------------------------------------------------------------------
+  // Render
+  // --------------------------------------------------------------------------
+
+  return (
+    <group ref={groupRef}>
+      {/* Pin line */}
+      <mesh
+        position={lineCenter}
+        quaternion={lineQuaternion}
+      >
+        <cylinderGeometry
+          args={[0.003, 0.003, lineHeight, 8]}
+        />
+
+        <meshBasicMaterial
+          color={hovered ? "#ffffff" : "#94a3b8"}
+          transparent
+          opacity={hovered ? 0.9 : 0.6}
+        />
+      </mesh>
+
+      {/* Pin point */}
+      <mesh
+        position={surfacePosition}
+        quaternion={lineQuaternion}
+      >
+        <coneGeometry args={[0.015, 0.04, 8]} />
+
+        <meshBasicMaterial
+          color={hovered ? "#f97316" : "#ef4444"}
+        />
+      </mesh>
+
+      {/* Marker image */}
+      <group
+        ref={imageGroupRef}
+        position={topPosition}
+      >
+        <Html
+          transform
+          center
+          sprite
+          distanceFactor={10}
+          style={{
+            pointerEvents: "auto",
+          }}
+        >
+          <div
+            className={cn(
+              "cursor-pointer overflow-hidden rounded-full bg-neutral-900 shadow-lg transition-transform duration-200",
+              hovered &&
+                "scale-125 shadow-xl ring-1 ring-white/50",
+            )}
+            style={{
+              width: `${markerPixelSize}px`,
+              height: `${markerPixelSize}px`,
+            }}
+            onMouseEnter={handlePointerEnter}
+            onMouseLeave={handlePointerLeave}
+            onClick={handleClick}
+          >
+            <img
+              src={marker.src}
+              alt={marker.label || "Marker"}
+              className="h-full w-full object-cover"
+              draggable={false}
+            />
+          </div>
+        </Html>
+      </group>
+    </group>
+  );
+}
+
+// ============================================================================
+// Rotating Globe
+// ============================================================================
+
+interface RotatingGlobeProps {
+  config: Required<Globe3DConfig>;
+  markers: GlobeMarker[];
+  onMarkerClick?: (marker: GlobeMarker) => void;
+  onMarkerHover?: (marker: GlobeMarker | null) => void;
+}
+
+function RotatingGlobe({
+  config,
+  markers,
+  onMarkerClick,
+  onMarkerHover,
+}: RotatingGlobeProps) {
+  const groupRef = useRef<THREE.Group>(null);
+
+  // --------------------------------------------------------------------------
+  // Load Earth textures
+  // --------------------------------------------------------------------------
+
+  const [earthTexture, bumpTexture] = useTexture([
+    config.textureUrl,
+    config.bumpMapUrl,
+  ]);
+
+  // --------------------------------------------------------------------------
+  // Configure textures
+  // --------------------------------------------------------------------------
+
+  useEffect(() => {
+    if (earthTexture) {
+      earthTexture.colorSpace = THREE.SRGBColorSpace;
+      earthTexture.anisotropy = 16;
+    }
+
+    if (bumpTexture) {
+      bumpTexture.anisotropy = 8;
+    }
+  }, [earthTexture, bumpTexture]);
+
+  // --------------------------------------------------------------------------
+  // Initial rotation
+  // --------------------------------------------------------------------------
+
+  useEffect(() => {
+    if (!groupRef.current) return;
+
+    groupRef.current.rotation.x = config.initialRotation.x;
+    groupRef.current.rotation.y = config.initialRotation.y;
+  }, [config.initialRotation]);
+
+  // --------------------------------------------------------------------------
+  // Geometries
+  // --------------------------------------------------------------------------
+
+  const geometry = useMemo(() => {
+    return new THREE.SphereGeometry(
+      config.radius,
+      64,
+      64,
+    );
+  }, [config.radius]);
+
+  const wireframeGeometry = useMemo(() => {
+    return new THREE.SphereGeometry(
+      config.radius * 1.002,
+      32,
+      16,
+    );
+  }, [config.radius]);
+
+  // --------------------------------------------------------------------------
+  // Cleanup geometries
+  // --------------------------------------------------------------------------
+
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+      wireframeGeometry.dispose();
+    };
+  }, [geometry, wireframeGeometry]);
+
+  // --------------------------------------------------------------------------
+  // Render
+  // --------------------------------------------------------------------------
+
+  return (
+    <group ref={groupRef}>
+      {/* Main globe */}
+      <mesh geometry={geometry}>
+        <meshStandardMaterial
+          map={earthTexture}
+          bumpMap={bumpTexture}
+          bumpScale={config.bumpScale * 0.05}
+          color={config.globeColor}
+          roughness={0.7}
+          metalness={0}
+        />
+      </mesh>
+
+      {/* Wireframe */}
+      {config.showWireframe && (
+        <mesh geometry={wireframeGeometry}>
+          <meshBasicMaterial
+            color={config.wireframeColor}
+            wireframe
+            transparent
+            opacity={0.08}
+          />
+        </mesh>
+      )}
+
+      {/* Markers */}
+      {markers.map((marker, index) => (
+        <Marker
+          key={`marker-${index}-${marker.lat}-${marker.lng}`}
+          marker={marker}
+          radius={config.radius}
+          defaultSize={config.markerSize}
+          onClick={onMarkerClick}
+          onHover={onMarkerHover}
+        />
+      ))}
+    </group>
+  );
+}
+
+// ============================================================================
+// Atmosphere
+// ============================================================================
+
+interface AtmosphereProps {
+  radius: number;
+  color: string;
+  intensity: number;
+  blur: number;
+}
+
+function Atmosphere({
+  radius,
+  color,
+  intensity,
+  blur,
+}: AtmosphereProps) {
+  const fresnelPower = Math.max(0.5, 5 - blur);
+
+  const atmosphereMaterial = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        atmosphereColor: {
+          value: new THREE.Color(color),
+        },
+
+        intensity: {
+          value: intensity,
+        },
+
+        fresnelPower: {
+          value: fresnelPower,
+        },
+      },
+
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vPosition;
+
+        void main() {
+          vNormal = normalize(normalMatrix * normal);
+
+          vPosition =
+            (modelViewMatrix * vec4(position, 1.0)).xyz;
+
+          gl_Position =
+            projectionMatrix *
+            modelViewMatrix *
+            vec4(position, 1.0);
+        }
+      `,
+
+      fragmentShader: `
+        uniform vec3 atmosphereColor;
+        uniform float intensity;
+        uniform float fresnelPower;
+
+        varying vec3 vNormal;
+        varying vec3 vPosition;
+
+        void main() {
+          float fresnel = pow(
+            1.0 -
+            abs(
+              dot(
+                vNormal,
+                normalize(-vPosition)
+              )
+            ),
+            fresnelPower
+          );
+
+          gl_FragColor = vec4(
+            atmosphereColor,
+            fresnel * intensity
+          );
+        }
+      `,
+
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+    });
+  }, [color, intensity, fresnelPower]);
+
+  // Dispose shader material.
+  useEffect(() => {
+    return () => {
+      atmosphereMaterial.dispose();
+    };
+  }, [atmosphereMaterial]);
+
+  return (
+    <mesh scale={[1.12, 1.12, 1.12]}>
+      <sphereGeometry args={[radius, 64, 32]} />
+
+      <primitive
+        object={atmosphereMaterial}
+        attach="material"
+      />
+    </mesh>
+  );
+}
+
+// ============================================================================
+// Scene
+// ============================================================================
+
+interface SceneProps {
+  markers: GlobeMarker[];
+  config: Required<Globe3DConfig>;
+  onMarkerClick?: (marker: GlobeMarker) => void;
+  onMarkerHover?: (marker: GlobeMarker | null) => void;
+}
+
+function Scene({
+  markers,
+  config,
+  onMarkerClick,
+  onMarkerHover,
+}: SceneProps) {
+  const { camera } = useThree();
+
+  // --------------------------------------------------------------------------
+  // Initial camera position
+  // --------------------------------------------------------------------------
+
+  useEffect(() => {
+    camera.position.set(
+      0,
+      0,
+      config.radius * 3.5,
+    );
+
+    camera.lookAt(0, 0, 0);
+  }, [camera, config.radius]);
+
+  // --------------------------------------------------------------------------
+  // Render
+  // --------------------------------------------------------------------------
+
+  return (
+    <>
+      {/* Lighting */}
+      <ambientLight
+        intensity={config.ambientIntensity}
+      />
+
+      <directionalLight
+        position={[
+          config.radius * 5,
+          config.radius * 2,
+          config.radius * 5,
+        ]}
+        intensity={config.pointLightIntensity}
+        color="#ffffff"
+      />
+
+      <directionalLight
+        position={[
+          -config.radius * 3,
+          config.radius,
+          -config.radius * 2,
+        ]}
+        intensity={
+          config.pointLightIntensity * 0.3
+        }
+        color="#88ccff"
+      />
+
+      {/* Globe */}
+      <RotatingGlobe
+        config={config}
+        markers={markers}
+        onMarkerClick={onMarkerClick}
+        onMarkerHover={onMarkerHover}
+      />
+
+      {/* Atmosphere */}
+      {config.showAtmosphere && (
+        <Atmosphere
+          radius={config.radius}
+          color={config.atmosphereColor}
+          intensity={config.atmosphereIntensity}
+          blur={config.atmosphereBlur}
+        />
+      )}
+
+      {/* Controls */}
+      <OrbitControls
+        makeDefault
+        enablePan={config.enablePan}
+        enableZoom={config.enableZoom}
+        minDistance={config.minDistance}
+        maxDistance={config.maxDistance}
+        rotateSpeed={0.4}
+        autoRotate={config.autoRotateSpeed > 0}
+        autoRotateSpeed={config.autoRotateSpeed}
+        enableDamping
+        dampingFactor={0.1}
+      />
+    </>
+  );
+}
+
+// ============================================================================
+// Loading Fallback
+// ============================================================================
+
+function LoadingFallback() {
+  return (
+    <Html center>
+      <div className="flex shrink-0 flex-col items-center gap-3">
+        <span className="inline-block shrink-0 text-sm text-neutral-400">
+          Loading globe...
+        </span>
+      </div>
+    </Html>
+  );
+}
+
+// ============================================================================
+// Default Configuration
+// ============================================================================
+
+const defaultConfig: Required<Globe3DConfig> = {
+  radius: 2,
+
+  globeColor: "#ffffff",
+
+  textureUrl: DEFAULT_EARTH_TEXTURE,
+
+  bumpMapUrl: DEFAULT_BUMP_TEXTURE,
+
+  showAtmosphere: false,
+
+  atmosphereColor: "#4da6ff",
+
+  atmosphereIntensity: 0.5,
+
+  atmosphereBlur: 2,
+
+  bumpScale: 1,
+
+  autoRotateSpeed: 0.3,
+
+  enableZoom: false,
+
+  enablePan: false,
+
+  minDistance: 5,
+
+  maxDistance: 15,
+
+  initialRotation: {
+    x: 0,
+    y: 0,
+  },
+
+  markerSize: 0.06,
+
+  showWireframe: false,
+
+  wireframeColor: "#4a9eff",
+
+  ambientIntensity: 0.6,
+
+  pointLightIntensity: 1.5,
+
+  backgroundColor: null,
+};
+
+// ============================================================================
+// Main Globe3D Component
+// ============================================================================
+
+export function Globe3D({
+  markers = [],
+  config = {},
+  className,
+  onMarkerClick,
+  onMarkerHover,
+}: Globe3DProps) {
+  const mergedConfig = useMemo(
+    () => ({
+      ...defaultConfig,
+      ...config,
+
+      // Prevent partial initialRotation objects
+      // from losing the default x/y values.
+      initialRotation: {
+        ...defaultConfig.initialRotation,
+        ...config.initialRotation,
+      },
+    }),
+    [config],
+  );
+
+  return (
+    <div
+      className={cn(
+        "relative h-125 w-full",
+        className,
+      )}
+    >
+      <Canvas
+        gl={{
+          antialias: true,
+          alpha: true,
+          powerPreference: "high-performance",
+        }}
+        dpr={[1, 2]}
+        camera={{
+          fov: 45,
+          near: 0.1,
+          far: 1000,
+          position: [
+            0,
+            0,
+            mergedConfig.radius * 3.5,
+          ],
+        }}
+        style={{
+          background:
+            mergedConfig.backgroundColor ||
+            "transparent",
+        }}
+      >
+        <Suspense fallback={<LoadingFallback />}>
+          <Scene
+            markers={markers}
+            config={mergedConfig}
+            onMarkerClick={onMarkerClick}
+            onMarkerHover={onMarkerHover}
+          />
+        </Suspense>
+      </Canvas>
+    </div>
+  );
+}
+
+export default Globe3D;
+
+
+==========================================================================================================================================================================================
+techart.tsx => js mastey design svg
+
+ <svg width="338" height="336" viewBox="0 0 338 336" fill="none" xmlns="http://www.w3.org/2000/svg" href="http://www.w3.org/1999/xlink">
+<g clipPath="url(#clip0_77002_14831)">
+  <mask
+    id="mask0_77002_14831"
+    style={{ maskType: "alpha" }}
+    maskUnits="userSpaceOnUse"
+    x="0"
+    y="0"
+    width="338"
+    height="336"
+  >
+    <ellipse cx="169" cy="168" rx="169" ry="168" fill="url(#paint0_radial_77002_14831)" />
+  </mask>
+  <g mask="url(#mask0_77002_14831)">
+    <mask id="path-3-inside-1_77002_14831" fill="white">
+      <path d="M337 0C337 92.7838 261.784 168 169 168C76.2162 168 1 92.7838 1 0C1 -92.7838 76.2162 -168 169 -168C261.784 -168 337 -92.7838 337 0Z" />
+    </mask>
+    <g
+      clipPath="url(#paint1_angular_77002_14831_clip_path)"
+      data-figma-skip-parse="true"
+      mask="url(#path-3-inside-1_77002_14831)"
+    >
+      <g transform="matrix(0 0.168 -0.168 0 169 0)">
+        <foreignObject x="-1008.93" y="-1008.93" width="2017.86" height="2017.86">
+          <div
+            style={{
+              background:
+                "conic-gradient(from 90deg, rgba(255, 255, 255, 0.1498) 0deg, rgba(255, 255, 255, 0) 60.8264deg, rgba(255, 255, 255, 0) 289.834deg, rgba(255, 255, 255, 0.15) 359.91deg, rgba(255, 255, 255, 0.1498) 360deg)",
+              height: "100%",
+              width: "100%",
+              opacity: 1,
+            }}
+          />
+        </foreignObject>
+      </g>
+    </g>
+    <path
+      d="M335.5 0C335.5 91.9554 260.955 166.5 169 166.5V169.5C262.612 169.5 338.5 93.6123 338.5 0H335.5ZM169 166.5C77.0446 166.5 2.5 91.9554 2.5 0H-0.5C-0.5 93.6123 75.3877 169.5 169 169.5V166.5ZM2.5 0C2.5 -91.9554 77.0446 -166.5 169 -166.5V-169.5C75.3877 -169.5 -0.5 -93.6123 -0.5 0H2.5ZM169 -166.5C260.955 -166.5 335.5 -91.9554 335.5 0H338.5C338.5 -93.6123 262.612 -169.5 169 -169.5V-166.5Z"
+      data-figma-gradient-fill='{"type":"GRADIENT_ANGULAR","stops":[{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.16896228492259979},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.80509352684020996},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.15000000596046448},"position":0.99975025653839111}],"transform":{"m00":2.0574067758705530e-14,"m01":-336.0,"m02":337.0,"m10":336.0,"m11":2.0574067758705530e-14,"m12":-168.0},"opacity":1.0,"blendMode":"NORMAL","stopsVar":[{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.16896228492259979},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.80509352684020996},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.15000000596046448},"position":0.99975025653839111}],"visible":true}'
+      mask="url(#path-3-inside-1_77002_14831)"
+    />
+    <g
+      clipPath="url(#paint2_angular_77002_14831_clip_path)"
+      data-figma-skip-parse="true"
+    >
+      <g transform="matrix(0 0.168 -0.168 0 169 0)">
+        <foreignObject x="-1008.93" y="-1008.93" width="2017.86" height="2017.86">
+          <div
+            style={{
+              background:
+                "conic-gradient(from 90deg, rgba(255, 255, 255, 0.1498) 0deg, rgba(255, 255, 255, 0) 60.8264deg, rgba(255, 255, 255, 0) 289.834deg, rgba(255, 255, 255, 0.15) 359.91deg, rgba(255, 255, 255, 0.1498) 360deg)",
+              height: "100%",
+              width: "100%",
+              opacity: 1,
+            }}
+          />
+        </foreignObject>
+      </g>
+    </g>
+    <circle
+      opacity="0.5"
+      cx="169"
+      r="168"
+      data-figma-gradient-fill='{"type":"GRADIENT_ANGULAR","stops":[{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.16896228492259979},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.80509352684020996},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.15000000596046448},"position":0.99975025653839111}],"transform":{"m00":2.0574067758705530e-14,"m01":-336.0,"m02":337.0,"m10":336.0,"m11":2.0574067758705530e-14,"m12":-168.0},"opacity":1.0,"blendMode":"NORMAL","stopsVar":[{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.16896228492259979},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.80509352684020996},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.15000000596046448},"position":0.99975025653839111}],"visible":true}'
+    />
+    <mask id="path-6-inside-2_77002_14831" fill="white">
+      <path d="M337 336C337 428.784 261.784 504 169 504C76.2162 504 1 428.784 1 336C1 243.216 76.2162 168 169 168C261.784 168 337 243.216 337 336Z" />
+    </mask>
+    <g
+      clipPath="url(#paint3_angular_77002_14831_clip_path)"
+      data-figma-skip-parse="true"
+      mask="url(#path-6-inside-2_77002_14831)"
+    >
+      <g transform="matrix(0 0.168 -0.168 0 169 336)">
+        <foreignObject x="-1008.93" y="-1008.93" width="2017.86" height="2017.86">
+          <div
+            style={{
+              background:
+                "conic-gradient(from 90deg, rgba(255, 255, 255, 0) 0deg, rgba(255, 255, 255, 0) 126.725deg, rgba(255, 255, 255, 0.15) 179.273deg, rgba(255, 255, 255, 0) 233.444deg, rgba(255, 255, 255, 0) 360deg)",
+              height: "100%",
+              width: "100%",
+              opacity: 1,
+            }}
+          />
+        </foreignObject>
+      </g>
+    </g>
+    <path
+      d="M335.5 336C335.5 427.955 260.955 502.5 169 502.5V505.5C262.612 505.5 338.5 429.612 338.5 336H335.5ZM169 502.5C77.0446 502.5 2.5 427.955 2.5 336H-0.5C-0.5 429.612 75.3877 505.5 169 505.5V502.5ZM2.5 336C2.5 244.045 77.0446 169.5 169 169.5V166.5C75.3877 166.5 -0.5 242.388 -0.5 336H2.5ZM169 169.5C260.955 169.5 335.5 244.045 335.5 336H338.5C338.5 242.388 262.612 166.5 169 166.5V169.5Z"
+      data-figma-gradient-fill='{"type":"GRADIENT_ANGULAR","stops":[{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.35201308131217957},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.15000000596046448},"position":0.49797958135604858},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.64845663309097290}],"transform":{"m00":2.0574067758705530e-14,"m01":-336.0,"m02":337.0,"m10":336.0,"m11":2.0574067758705530e-14,"m12":168.0},"opacity":1.0,"blendMode":"NORMAL","stopsVar":[{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.35201308131217957},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.15000000596046448},"position":0.49797958135604858},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.64845663309097290}],"visible":true}'
+      mask="url(#path-6-inside-2_77002_14831)"
+    />
+    <g
+      clipPath="url(#paint4_angular_77002_14831_clip_path)"
+      data-figma-skip-parse="true"
+    >
+      <g transform="matrix(0 0.168 -0.168 0 169 336)">
+        <foreignObject x="-1008.93" y="-1008.93" width="2017.86" height="2017.86">
+          <div
+            style={{
+              background:
+                "conic-gradient(from 90deg, rgba(255, 255, 255, 0) 0deg, rgba(255, 255, 255, 0) 126.725deg, rgba(255, 255, 255, 0.15) 179.273deg, rgba(255, 255, 255, 0) 233.444deg, rgba(255, 255, 255, 0) 360deg)",
+              height: "100%",
+              width: "100%",
+              opacity: 1,
+            }}
+          />
+        </foreignObject>
+      </g>
+    </g>
+    <circle
+      opacity="0.1"
+      cx="169"
+      cy="336"
+      r="168"
+      data-figma-gradient-fill='{"type":"GRADIENT_ANGULAR","stops":[{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.35201308131217957},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.15000000596046448},"position":0.49797958135604858},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.64845663309097290}],"transform":{"m00":2.0574067758705530e-14,"m01":-336.0,"m02":337.0,"m10":336.0,"m11":2.0574067758705530e-14,"m12":168.0},"opacity":1.0,"blendMode":"NORMAL","stopsVar":[{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.35201308131217957},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.15000000596046448},"position":0.49797958135604858},{"color":{"r":1.0,"g":1.0,"b":1.0,"a":0.0},"position":0.64845663309097290}],"visible":true}'
+    />
+    <foreignObject x="-51" y="37.9229" width="260" height="260">
+      <div
+        style={{
+          backdropFilter: "blur(50px)",
+          WebkitBackdropFilter: "blur(50px)",
+          clipPath: "url(#bgblur_1_77002_14831_clip_path)",
+          height: "100%",
+          width: "100%",
+        }}
+      />
+    </foreignObject>
+    <g filter="url(#filter0_i_77002_14831)" data-figma-bg-blur-radius="100">
+      <rect
+        x="49"
+        y="197.923"
+        width="60"
+        height="60"
+        rx="30"
+        transform="rotate(-90 49 197.923)"
+        fill="#F8F8F8"
+        fillOpacity="0.01"
+      />
+      <rect
+        x="49.75"
+        y="197.173"
+        width="58.5"
+        height="58.5"
+        rx="29.25"
+        transform="rotate(-90 49.75 197.173)"
+        stroke="#F8F8F8"
+        strokeOpacity="0.1"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M79.4855 170.568C80.9186 170.568 82.0804 169.406 82.0804 167.972C82.0804 166.538 80.9186 165.376 79.4855 165.376C78.0524 165.376 76.8906 166.538 76.8906 167.972C76.8906 169.406 78.0524 170.568 79.4855 170.568Z"
+        fill="#00D8FF"
+      />
+      <path
+        d="M79.4842 173.918C75.84 173.918 72.6558 173.489 70.2728 172.672C68.7273 172.145 67.4143 171.441 66.4787 170.64C65.4862 169.792 64.959 168.866 64.959 167.971C64.959 166.254 66.8405 164.574 69.9989 163.477C72.5834 162.578 75.9537 162.076 79.479 162.076C82.9423 162.076 86.266 162.562 88.8351 163.452C90.3393 163.969 91.6057 164.641 92.5052 165.386C93.4821 166.203 93.999 167.097 93.999 167.971C93.999 169.755 91.8952 171.56 88.5043 172.682C86.1058 173.479 82.901 173.918 79.4842 173.918ZM79.4842 163.317C76.1398 163.317 72.8315 163.803 70.4124 164.646C67.5074 165.66 66.2047 167.046 66.2047 167.971C66.2047 168.933 67.6056 170.448 70.676 171.498C72.9297 172.269 75.9795 172.677 79.4842 172.677C82.7717 172.677 85.837 172.264 88.1166 171.503C91.3059 170.443 92.7636 168.928 92.7636 167.971C92.7636 167.48 92.3914 166.901 91.7143 166.337C90.9338 165.686 89.7965 165.091 88.4371 164.62C85.9921 163.782 82.8131 163.317 79.4842 163.317Z"
+        fill="#00D8FF"
+      />
+      <path
+        d="M73.5969 180.91C73.0697 180.91 72.6044 180.797 72.2116 180.569C70.7281 179.711 70.2111 177.239 70.8366 173.955C71.3484 171.261 72.5993 168.096 74.3619 165.039C76.0936 162.04 78.1716 159.403 80.2237 157.618C81.4229 156.574 82.6377 155.808 83.7335 155.405C84.9276 154.965 85.9614 154.965 86.7161 155.4C88.2617 156.289 88.7734 159.02 88.0497 162.516C87.538 164.998 86.3181 167.992 84.6123 170.955C82.7928 174.11 80.8285 176.654 78.9314 178.314C77.7012 179.39 76.4348 180.176 75.2769 180.585C74.6721 180.802 74.1035 180.91 73.5969 180.91ZM74.8944 165.35L75.432 165.66C73.7623 168.556 72.5269 171.664 72.0514 174.188C71.4776 177.213 72.0307 179.033 72.8267 179.493C73.0231 179.607 73.2816 179.669 73.5969 179.669C74.6256 179.669 76.2435 179.018 78.1147 177.383C79.9084 175.817 81.7848 173.376 83.5371 170.34C85.1809 167.491 86.3491 164.626 86.835 162.273C87.5122 158.978 86.9281 156.962 86.0958 156.481C85.672 156.238 84.9845 156.269 84.1574 156.574C83.2011 156.925 82.1208 157.613 81.0353 158.56C79.0865 160.256 77.0964 162.779 75.432 165.665L74.8944 165.35Z"
+        fill="#00D8FF"
+      />
+      <path
+        d="M85.3717 180.926C83.9657 180.926 82.1823 180.078 80.3215 178.475C78.2435 176.686 76.1293 174.023 74.3615 170.966C72.6247 167.967 71.3841 164.849 70.862 162.175C70.557 160.613 70.5002 159.181 70.6966 158.028C70.9137 156.771 71.4254 155.876 72.1853 155.437C73.7257 154.542 76.3464 155.463 79.0137 157.836C80.9056 159.517 82.8905 162.072 84.6015 165.03C86.4262 168.184 87.6513 171.158 88.1371 173.63C88.4525 175.233 88.5042 176.722 88.2819 177.932C88.0441 179.22 87.5065 180.135 86.7311 180.585C86.3435 180.813 85.8834 180.926 85.3717 180.926ZM75.4367 170.346C77.1114 173.242 79.1894 175.864 81.133 177.534C83.4643 179.541 85.3148 179.975 86.116 179.51C86.9483 179.029 87.5582 177.058 86.9276 173.873C86.4624 171.535 85.289 168.691 83.5315 165.655C81.8825 162.806 79.9855 160.36 78.1918 158.767C75.6796 156.533 73.643 156.031 72.8107 156.512C72.3869 156.755 72.0716 157.371 71.9217 158.24C71.7511 159.243 71.8028 160.525 72.0819 161.937C72.5781 164.476 73.767 167.46 75.4367 170.346Z"
+        fill="#00D8FF"
+      />
+    </g>
+    <foreignObject x="-16.9805" y="-51" width="281.962" height="281.962">
+      <div
+        style={{
+          backdropFilter: "blur(50px)",
+          WebkitBackdropFilter: "blur(50px)",
+          clipPath: "url(#bgblur_2_77002_14831_clip_path)",
+          height: "100%",
+          width: "100%",
+        }}
+      />
+    </foreignObject>
+    <g filter="url(#filter1_i_77002_14831)" data-figma-bg-blur-radius="100">
+      <rect
+        x="83.0195"
+        y="79"
+        width="60"
+        height="60"
+        rx="30"
+        transform="rotate(-30 83.0195 79)"
+        fill="#F8F8F8"
+        fillOpacity="0.01"
+      />
+      <rect
+        x="84.0441"
+        y="79.2745"
+        width="58.5"
+        height="58.5"
+        rx="29.25"
+        transform="rotate(-30 84.0441 79.2745)"
+        stroke="#F8F8F8"
+        strokeOpacity="0.1"
+        strokeWidth="1.5"
+      />
+      <g clipPath="url(#clip3_77002_14831)">
+        <path
+          d="M123.018 75.0081C122.953 75.0139 122.748 75.0345 122.563 75.0491C118.302 75.4332 114.311 77.732 111.783 81.2652C110.375 83.2297 109.475 85.4582 109.135 87.8185C109.015 88.6424 109 88.8858 109 90.0029C109 91.1201 109.015 91.3634 109.135 92.1874C109.95 97.82 113.959 102.552 119.396 104.306C120.37 104.62 121.396 104.834 122.563 104.963C123.018 105.012 124.982 105.012 125.437 104.963C127.452 104.74 129.158 104.241 130.842 103.382C131.1 103.25 131.15 103.215 131.114 103.186C131.091 103.168 129.991 101.693 128.672 99.9106L126.273 96.6706L123.267 92.2226C121.613 89.7772 120.252 87.7775 120.24 87.7775C120.229 87.7745 120.217 89.7508 120.211 92.1639C120.202 96.3891 120.199 96.5592 120.147 96.6588C120.07 96.8025 120.012 96.8612 119.889 96.9257C119.795 96.9726 119.713 96.9814 119.27 96.9814H118.762L118.628 96.8964C118.54 96.8406 118.475 96.7673 118.431 96.6823L118.37 96.5504L118.375 90.6715L118.384 84.7896L118.475 84.6753C118.522 84.6137 118.622 84.5345 118.692 84.4964C118.812 84.4378 118.859 84.4319 119.367 84.4319C119.965 84.4319 120.065 84.4554 120.22 84.6254C120.264 84.6723 121.891 87.1236 123.839 90.0762C125.786 93.0289 128.449 97.0606 129.757 99.0397L132.132 102.637L132.252 102.558C133.317 101.866 134.443 100.881 135.334 99.8549C137.232 97.6763 138.455 95.0198 138.865 92.1874C138.985 91.3634 139 91.1201 139 90.0029C139 88.8858 138.985 88.6424 138.865 87.8185C138.05 82.1859 134.041 77.4535 128.604 75.7001C127.645 75.3892 126.625 75.1752 125.481 75.0462C125.199 75.0169 123.261 74.9846 123.018 75.0081ZM129.158 84.0801C129.299 84.1504 129.413 84.2853 129.455 84.426C129.478 84.5023 129.484 86.1325 129.478 89.8065L129.469 95.0784L128.54 93.6534L127.607 92.2284V88.3961C127.607 85.9185 127.619 84.5257 127.636 84.4583C127.683 84.2941 127.786 84.1651 127.927 84.0889C128.047 84.0273 128.091 84.0214 128.551 84.0214C128.985 84.0214 129.062 84.0273 129.158 84.0801Z"
+          fill="white"
+        />
+      </g>
+    </g>
+    <foreignObject x="73.0195" y="-51" width="281.962" height="281.962">
+      <div
+        style={{
+          backdropFilter: "blur(50px)",
+          WebkitBackdropFilter: "blur(50px)",
+          clipPath: "url(#bgblur_4_77002_14831_clip_path)",
+          height: "100%",
+          width: "100%",
+        }}
+      />
+    </foreignObject>
+    <g filter="url(#filter2_i_77002_14831)" data-figma-bg-blur-radius="100">
+      <rect
+        x="203.02"
+        y="49"
+        width="60"
+        height="60"
+        rx="30"
+        transform="rotate(30 203.02 49)"
+        fill="#F8F8F8"
+        fillOpacity="0.01"
+      />
+      <rect
+        x="203.294"
+        y="50.0245"
+        width="58.5"
+        height="58.5"
+        rx="29.25"
+        transform="rotate(30 203.294 50.0245)"
+        stroke="#F8F8F8"
+        strokeOpacity="0.1"
+        strokeWidth="1.5"
+      />
+      <g clipPath="url(#clip5_77002_14831)">
+        <path
+          fillRule="evenodd"
+          clipRule="evenodd"
+          d="M213.979 79.8458C209.427 79.8458 206.582 82.2136 205.443 86.9491C207.151 84.5814 209.142 83.6936 211.418 84.2852C212.717 84.6227 213.646 85.6028 214.673 86.688C216.346 88.4551 218.284 90.5001 222.515 90.5001C227.067 90.5001 229.912 88.1323 231.05 83.3975C229.344 85.7653 227.352 86.653 225.076 86.0607C223.777 85.7233 222.848 84.7431 221.821 83.6586C220.147 81.8901 218.21 79.8458 213.979 79.8458ZM205.443 90.5001C200.891 90.5001 198.046 92.8679 196.908 97.6034C198.615 95.2357 200.607 94.3479 202.882 94.9395C204.182 95.277 205.11 96.2571 206.137 97.3423C207.811 99.1094 209.748 101.154 213.979 101.154C218.532 101.154 221.377 98.7873 222.515 94.0518C220.808 96.4195 218.816 97.3073 216.54 96.7157C215.241 96.3775 214.313 95.3974 213.286 94.3129C211.612 92.5458 209.674 90.5001 205.443 90.5001Z"
+          fill="#38BDF8"
+        />
+      </g>
+    </g>
+    <foreignObject x="129" y="37.9229" width="260" height="260">
+      <div
+        style={{
+          backdropFilter: "blur(50px)",
+          WebkitBackdropFilter: "blur(50px)",
+          clipPath: "url(#bgblur_6_77002_14831_clip_path)",
+          height: "100%",
+          width: "100%",
+        }}
+      />
+    </foreignObject>
+    <g filter="url(#filter3_i_77002_14831)" data-figma-bg-blur-radius="100">
+      <rect
+        x="289"
+        y="137.923"
+        width="60"
+        height="60"
+        rx="30"
+        transform="rotate(90 289 137.923)"
+        fill="#F8F8F8"
+        fillOpacity="0.01"
+      />
+      <rect
+        x="288.25"
+        y="138.673"
+        width="58.5"
+        height="58.5"
+        rx="29.25"
+        transform="rotate(90 288.25 138.673)"
+        stroke="#F8F8F8"
+        strokeOpacity="0.1"
+        strokeWidth="1.5"
+      />
+      <rect x="246" y="156" width="26.7845" height="24" fill="url(#pattern0_77002_14831)" />
+    </g>
+    <foreignObject x="73.0189" y="104.884" width="281.962" height="281.962">
+      <div
+        style={{
+          backdropFilter: "blur(50px)",
+          WebkitBackdropFilter: "blur(50px)",
+          clipPath: "url(#bgblur_7_77002_14831_clip_path)",
+          height: "100%",
+          width: "100%",
+        }}
+      />
+    </foreignObject>
+    <g filter="url(#filter4_i_77002_14831)" data-figma-bg-blur-radius="100">
+      <rect
+        x="254.98"
+        y="256.846"
+        width="60"
+        height="60"
+        rx="30"
+        transform="rotate(150 254.98 256.846)"
+        fill="#F8F8F8"
+        fillOpacity="0.01"
+      />
+      <rect
+        x="253.956"
+        y="256.571"
+        width="58.5"
+        height="58.5"
+        rx="29.25"
+        transform="rotate(150 253.956 256.571)"
+        stroke="#F8F8F8"
+        strokeOpacity="0.1"
+        strokeWidth="1.5"
+      />
+      <g clipPath="url(#clip8_77002_14831)">
+        <path
+          d="M223.8 232H204.2C201.88 232 200 233.881 200 236.2V255.8C200 258.12 201.88 260 204.2 260H223.8C226.12 260 228 258.12 228 255.8V236.2C228 233.881 226.12 232 223.8 232Z"
+          fill="#3178C6"
+        />
+        <path
+          d="M212.742 247.531H216.242V245.289H206.453V247.531H209.953V257.539H212.742V247.531ZM217.336 256.992C217.779 257.222 218.32 257.392 218.922 257.506C219.524 257.621 220.18 257.676 220.836 257.676C221.492 257.676 222.094 257.616 222.695 257.49C223.297 257.364 223.789 257.156 224.227 256.889C224.67 256.599 225.047 256.232 225.266 255.74C225.484 255.248 225.654 254.701 225.654 253.99C225.654 253.492 225.577 253.06 225.43 252.678C225.282 252.295 225.069 251.967 224.774 251.693C224.495 251.403 224.172 251.146 223.789 250.928C223.406 250.709 222.969 250.479 222.477 250.271C222.116 250.124 221.82 249.981 221.492 249.839C221.208 249.697 220.962 249.555 220.781 249.413C220.579 249.265 220.426 249.112 220.317 248.953C220.207 248.789 220.152 248.609 220.152 248.406C220.152 248.221 220.201 248.051 220.3 247.898C220.399 247.745 220.535 247.619 220.71 247.51C220.885 247.4 221.104 247.318 221.367 247.258C221.624 247.198 221.908 247.171 222.242 247.171C222.471 247.171 222.712 247.187 222.952 247.222C223.204 247.256 223.461 247.309 223.718 247.381C223.975 247.452 224.227 247.539 224.484 247.649C224.724 247.758 224.949 247.884 225.14 248.026V245.456C224.724 245.297 224.265 245.177 223.773 245.1C223.281 245.024 222.734 244.985 222.077 244.985C221.421 244.985 220.82 245.056 220.218 245.193C219.617 245.33 219.124 245.549 218.687 245.849C218.244 246.145 217.921 246.506 217.648 246.998C217.391 247.457 217.265 247.982 217.265 248.638C217.265 249.459 217.5 250.17 217.976 250.716C218.446 251.318 219.179 251.756 220.109 252.193C220.486 252.346 220.82 252.499 221.148 252.647C221.476 252.795 221.749 252.948 221.968 253.106C222.203 253.265 222.389 253.44 222.515 253.626C222.652 253.812 222.723 254.031 222.723 254.282C222.723 254.457 222.68 254.621 222.597 254.774C222.514 254.927 222.384 255.059 222.209 255.168C222.034 255.277 221.82 255.365 221.552 255.431C221.295 255.491 221.006 255.524 220.623 255.524C220.021 255.524 219.42 255.42 218.873 255.212C218.271 255.004 217.724 254.692 217.336 254.367V256.992Z"
+          fill="white"
+        />
+      </g>
+    </g>
+    <foreignObject x="-16.9811" y="104.884" width="281.962" height="281.962">
+      <div
+        style={{
+          backdropFilter: "blur(50px)",
+          WebkitBackdropFilter: "blur(50px)",
+          clipPath: "url(#bgblur_9_77002_14831_clip_path)",
+          height: "100%",
+          width: "100%",
+        }}
+      />
+    </foreignObject>
+    <g filter="url(#filter5_i_77002_14831)" data-figma-bg-blur-radius="100">
+      <rect
+        x="134.98"
+        y="286.846"
+        width="60"
+        height="60"
+        rx="30"
+        transform="rotate(-150 134.98 286.846)"
+        fill="#F8F8F8"
+        fillOpacity="0.01"
+      />
+      <rect
+        x="134.706"
+        y="285.821"
+        width="58.5"
+        height="58.5"
+        rx="29.25"
+        transform="rotate(-150 134.706 285.821)"
+        stroke="#F8F8F8"
+        strokeOpacity="0.1"
+        strokeWidth="1.5"
+      />
+      <g clipPath="url(#clip10_77002_14831)">
+        <path d="M117.975 258.257L111.812 233.748L136.188 240.593" fill="white" />
+        <path d="M120.984 247.722L122.524 253.853" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M127.066 249.445L120.984 247.722" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M122.525 253.853L127.067 249.445" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M122.525 253.853L116.443 252.131" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M116.443 252.131L117.983 258.265L122.525 253.853" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M116.443 252.13L120.985 247.722" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M120.984 247.723L125.53 243.311" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M125.531 243.311L130.073 238.903" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M123.992 237.18L125.532 243.31" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M125.531 243.311L119.445 241.593" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M119.445 241.593L120.985 247.723" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M120.986 247.722L114.904 246" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M114.904 246L116.444 252.13" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M113.363 239.869L114.903 245.999" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M119.445 241.592L113.363 239.869" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M114.904 246L119.446 241.593" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M119.445 241.588L123.991 237.18" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M123.992 237.18L117.906 235.458" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M117.906 235.458L119.446 241.588" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M113.364 239.87L111.824 233.735L117.906 235.458" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M113.363 239.869L117.905 235.458" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M131.612 245.034L136.154 240.626L130.072 238.903" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M130.072 238.903L131.612 245.034" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M131.613 245.033L125.531 243.311" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M125.531 243.311L127.067 249.445" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M127.066 249.445L131.612 245.033" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+        <path d="M130.074 238.902L123.992 237.18" stroke="black" strokeWidth="0.52" strokeMiterlimit="10" />
+      </g>
+    </g>
+  </g>
+  <g filter="url(#filter6_di_77002_14831)">
+    <g clipPath="url(#clip11_77002_14831)">
+      <foreignObject x="131" y="130" width="76" height="104">
+        <div
+          style={{
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
+            clipPath: "url(#bgblur_12_77002_14831_clip_path)",
+            height: "100%",
+            width: "100%",
+          }}
+        />
+      </foreignObject>
+      <g filter="url(#filter7_di_77002_14831)" data-figma-bg-blur-radius="12">
+        <rect
+          x="143"
+          y="142"
+          width="52"
+          height="52"
+          rx="26"
+          fill="#F8F8F8"
+          fillOpacity="0.01"
+          shapeRendering="crispEdges"
+        />
+        <rect
+          x="143"
+          y="142"
+          width="52"
+          height="52"
+          rx="26"
+          fill="#121212"
+          fillOpacity="0.3"
+          shapeRendering="crispEdges"
+        />
+        <rect
+          x="143.75"
+          y="142.75"
+          width="50.5"
+          height="50.5"
+          rx="25.25"
+          stroke="url(#paint5_linear_77002_14831)"
+          strokeOpacity="0.25"
+          strokeWidth="1.5"
+          shapeRendering="crispEdges"
+        />
+        <g clipPath="url(#clip13_77002_14831)">
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M158.021 178.89H158.818V174.681H157.91L156.576 176.501L155.243 174.681H154.316V178.89H155.131V175.839L156.484 177.677H156.632L158.021 175.839V178.89ZM180.491 174.663H179.528V174.699L181.177 177.144V178.89H181.973V177.144L183.659 174.699V174.663H182.696L181.566 176.409L180.491 174.663ZM179.454 178.835L178.157 177.401C178.972 177.236 179.232 176.648 179.232 176.078C179.232 175.343 178.713 174.681 177.713 174.663C177.027 174.681 176.36 174.663 175.675 174.663V178.89H176.49V177.493H177.249L178.491 178.89H179.454V178.835ZM177.713 175.416C178.213 175.416 178.435 175.747 178.435 176.096C178.435 176.427 178.213 176.776 177.713 176.776H176.49V175.416H177.713ZM175.064 178.118H172.674V177.162H174.971V176.427H172.674V175.435H175.064V174.663H171.877C171.877 176.078 171.877 177.493 171.877 178.89H175.064V178.118ZM169.247 178.89H170.044V175.398H171.396V174.663C170.173 174.663 169.117 174.663 167.895 174.663V175.398H169.247V178.89ZM167.395 175.379C167.08 174.718 166.394 174.534 165.727 174.534C164.931 174.534 164.079 174.902 164.079 175.765C164.079 176.703 164.875 176.942 165.746 177.034C166.32 177.107 166.728 177.272 166.728 177.658C166.728 178.118 166.265 178.302 165.746 178.302C165.246 178.302 164.746 178.081 164.56 177.622L163.893 177.971C164.208 178.743 164.875 179 165.746 179C166.691 179 167.524 178.596 167.524 177.658C167.524 176.648 166.709 176.427 165.82 176.317C165.301 176.262 164.857 176.151 164.857 175.784C164.857 175.471 165.153 175.232 165.746 175.232C166.209 175.232 166.617 175.453 166.765 175.692L167.395 175.379ZM162.949 178.89H163.838L161.93 174.663H161.041L159.133 178.89H160.003L160.374 178.1H162.597L162.949 178.89ZM162.282 177.364H160.689L161.485 175.563L162.282 177.364Z"
+            fill="white"
+          />
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M179.083 161.301C178.027 159.169 175.786 158.562 173.618 158.562C172.599 158.562 171.544 158.764 170.636 159.15V157C168.061 157 166.097 157 163.56 157V159.72H167.672V165.914C167.672 168.267 167.116 170.104 164.449 170.104C162.096 170.104 160.818 169.057 160.54 166.98H157.613C157.984 170.803 160.725 172.861 164.449 172.861C166.394 172.861 167.283 172.255 168.45 171.226C169.636 172.659 171.451 173.192 173.674 173.192C176.767 173.192 179.509 171.869 179.509 168.8C179.509 165.51 176.804 164.756 173.915 164.407C172.247 164.205 170.803 163.874 170.803 162.661C170.803 161.632 171.747 160.823 173.692 160.823C175.193 160.823 176.508 161.576 176.99 162.367L179.083 161.301ZM170.636 166.079C171.525 166.447 172.581 166.631 173.692 166.759C175.545 166.962 176.916 167.495 176.916 168.8C176.916 170.288 175.36 170.876 173.711 170.876C172.173 170.876 170.728 170.325 170.006 169.094C170.395 168.193 170.599 167.182 170.636 166.079Z"
+            fill="white"
+          />
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M180.23 173.045C182.935 173.541 184.195 172.346 184.195 170.049V167.494C184.195 166.796 184.324 165.969 185.491 165.969V164.314C184.324 164.314 184.195 163.469 184.195 162.789V160.234C184.195 157.918 182.935 156.742 180.23 157.238V158.966C181.416 158.654 181.861 159.076 181.861 160.345V162.789C181.861 163.873 181.768 164.756 183.139 165.142C181.768 165.528 181.861 166.428 181.861 167.494V169.939C181.861 171.207 181.583 171.464 180.23 171.317V173.045Z"
+            fill="white"
+          />
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M157.761 173.045C155.056 173.541 153.778 172.346 153.778 170.049V167.494C153.778 166.796 153.649 165.969 152.5 165.969V164.314C153.649 164.314 153.778 163.469 153.778 162.789V160.234C153.778 157.918 155.056 156.742 157.761 157.238V158.966C156.575 158.654 156.131 159.076 156.131 160.345V162.789C156.131 163.873 156.223 164.756 154.853 165.142C156.223 165.528 156.131 166.428 156.131 167.494V169.939C156.131 171.207 156.409 171.464 157.761 171.317V173.045Z"
+            fill="white"
+          />
+        </g>
+      </g>
+    </g>
+    <rect
+      x="139.75"
+      y="138.75"
+      width="58.5"
+      height="58.5"
+      rx="29.25"
+      stroke="#F8F8F8"
+      strokeOpacity="0.4"
+      strokeWidth="1.5"
+      shapeRendering="crispEdges"
+    />
+  </g>
+</g>
+<defs>
+  <clipPath id="paint1_angular_77002_14831_clip_path">
+    <path d="M335.5 0C335.5 91.9554 260.955 166.5 169 166.5V169.5C262.612 169.5 338.5 93.6123 338.5 0H335.5ZM169 166.5C77.0446 166.5 2.5 91.9554 2.5 0H-0.5C-0.5 93.6123 75.3877 169.5 169 169.5V166.5ZM2.5 0C2.5 -91.9554 77.0446 -166.5 169 -166.5V-169.5C75.3877 -169.5 -0.5 -93.6123 -0.5 0H2.5ZM169 -166.5C260.955 -166.5 335.5 -91.9554 335.5 0H338.5C338.5 -93.6123 262.612 -169.5 169 -169.5V-166.5Z" />
+  </clipPath>
+  <clipPath id="paint2_angular_77002_14831_clip_path">
+    <circle opacity="0.5" cx="169" r="168" />
+  </clipPath>
+  <clipPath id="paint3_angular_77002_14831_clip_path">
+    <path d="M335.5 336C335.5 427.955 260.955 502.5 169 502.5V505.5C262.612 505.5 338.5 429.612 338.5 336H335.5ZM169 502.5C77.0446 502.5 2.5 427.955 2.5 336H-0.5C-0.5 429.612 75.3877 505.5 169 505.5V502.5ZM2.5 336C2.5 244.045 77.0446 169.5 169 169.5V166.5C75.3877 166.5 -0.5 242.388 -0.5 336H2.5ZM169 169.5C260.955 169.5 335.5 244.045 335.5 336H338.5C338.5 242.388 262.612 166.5 169 166.5V169.5Z" />
+  </clipPath>
+  <clipPath id="paint4_angular_77002_14831_clip_path">
+    <circle opacity="0.1" cx="169" cy="336" r="168" />
+  </clipPath>
+  <filter
+    id="filter0_i_77002_14831"
+    x="-51"
+    y="37.9229"
+    width="260"
+    height="260"
+    filterUnits="userSpaceOnUse"
+    colorInterpolationFilters="sRGB"
+  >
+    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+    <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape" />
+    <feColorMatrix
+      in="SourceAlpha"
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+      result="hardAlpha"
+    />
+    <feOffset dx="2" dy="4" />
+    <feGaussianBlur stdDeviation="8" />
+    <feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1" />
+    <feColorMatrix
+      type="matrix"
+      values="0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0.06 0"
+    />
+    <feBlend mode="normal" in2="shape" result="effect1_innerShadow_77002_14831" />
+  </filter>
+  <clipPath id="bgblur_1_77002_14831_clip_path" transform="translate(51 -37.9229)">
+    <rect x="49" y="197.923" width="60" height="60" rx="30" transform="rotate(-90 49 197.923)" />
+  </clipPath>
+  <filter
+    id="filter1_i_77002_14831"
+    x="-16.9805"
+    y="-51"
+    width="281.962"
+    height="281.962"
+    filterUnits="userSpaceOnUse"
+    colorInterpolationFilters="sRGB"
+  >
+    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+    <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape" />
+    <feColorMatrix
+      in="SourceAlpha"
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+      result="hardAlpha"
+    />
+    <feOffset dx="2" dy="4" />
+    <feGaussianBlur stdDeviation="8" />
+    <feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1" />
+    <feColorMatrix
+      type="matrix"
+      values="0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0.06 0"
+    />
+    <feBlend mode="normal" in2="shape" result="effect1_innerShadow_77002_14831" />
+  </filter>
+  <clipPath id="bgblur_2_77002_14831_clip_path" transform="translate(16.9805 51)">
+    <rect x="83.0195" y="79" width="60" height="60" rx="30" transform="rotate(-30 83.0195 79)" />
+  </clipPath>
+  <filter
+    id="filter2_i_77002_14831"
+    x="73.0195"
+    y="-51"
+    width="281.962"
+    height="281.962"
+    filterUnits="userSpaceOnUse"
+    colorInterpolationFilters="sRGB"
+  >
+    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+    <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape" />
+    <feColorMatrix
+      in="SourceAlpha"
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+      result="hardAlpha"
+    />
+    <feOffset dx="2" dy="4" />
+    <feGaussianBlur stdDeviation="8" />
+    <feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1" />
+    <feColorMatrix
+      type="matrix"
+      values="0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0.06 0"
+    />
+    <feBlend mode="normal" in2="shape" result="effect1_innerShadow_77002_14831" />
+  </filter>
+  <clipPath id="bgblur_4_77002_14831_clip_path" transform="translate(-73.0195 51)">
+    <rect x="203.02" y="49" width="60" height="60" rx="30" transform="rotate(30 203.02 49)" />
+  </clipPath>
+  <filter
+    id="filter3_i_77002_14831"
+    x="129"
+    y="37.9229"
+    width="260"
+    height="260"
+    filterUnits="userSpaceOnUse"
+    colorInterpolationFilters="sRGB"
+  >
+    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+    <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape" />
+    <feColorMatrix
+      in="SourceAlpha"
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+      result="hardAlpha"
+    />
+    <feOffset dx="2" dy="4" />
+    <feGaussianBlur stdDeviation="8" />
+    <feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1" />
+    <feColorMatrix
+      type="matrix"
+      values="0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0.06 0"
+    />
+    <feBlend mode="normal" in2="shape" result="effect1_innerShadow_77002_14831" />
+  </filter>
+  <clipPath id="bgblur_6_77002_14831_clip_path" transform="translate(-129 -37.9229)">
+    <rect x="289" y="137.923" width="60" height="60" rx="30" transform="rotate(90 289 137.923)" />
+  </clipPath>
+  <pattern id="pattern0_77002_14831" patternContentUnits="objectBoundingBox" width="1" height="1">
+    <use xlinkHref="#image0_77002_14831" transform="matrix(0.00495049 0 0 0.00552486 -0.242574 0)" />
+  </pattern>
+  <filter
+    id="filter4_i_77002_14831"
+    x="73.0189"
+    y="104.884"
+    width="281.962"
+    height="281.962"
+    filterUnits="userSpaceOnUse"
+    colorInterpolationFilters="sRGB"
+  >
+    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+    <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape" />
+    <feColorMatrix
+      in="SourceAlpha"
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+      result="hardAlpha"
+    />
+    <feOffset dx="2" dy="4" />
+    <feGaussianBlur stdDeviation="8" />
+    <feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1" />
+    <feColorMatrix
+      type="matrix"
+      values="0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0.06 0"
+    />
+    <feBlend mode="normal" in2="shape" result="effect1_innerShadow_77002_14831" />
+  </filter>
+  <clipPath id="bgblur_7_77002_14831_clip_path" transform="translate(-73.0189 -104.884)">
+    <rect x="254.98" y="256.846" width="60" height="60" rx="30" transform="rotate(150 254.98 256.846)" />
+  </clipPath>
+  <filter
+    id="filter5_i_77002_14831"
+    x="-16.9811"
+    y="104.884"
+    width="281.962"
+    height="281.962"
+    filterUnits="userSpaceOnUse"
+    colorInterpolationFilters="sRGB"
+  >
+    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+    <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape" />
+    <feColorMatrix
+      in="SourceAlpha"
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+      result="hardAlpha"
+    />
+    <feOffset dx="2" dy="4" />
+    <feGaussianBlur stdDeviation="8" />
+    <feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1" />
+    <feColorMatrix
+      type="matrix"
+      values="0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0.06 0"
+    />
+    <feBlend mode="normal" in2="shape" result="effect1_innerShadow_77002_14831" />
+  </filter>
+  <clipPath id="bgblur_9_77002_14831_clip_path" transform="translate(16.9811 -104.884)">
+    <rect x="134.98" y="286.846" width="60" height="60" rx="30" transform="rotate(-150 134.98 286.846)" />
+  </clipPath>
+  <filter
+    id="filter6_di_77002_14831"
+    x="131"
+    y="138"
+    width="76"
+    height="100"
+    filterUnits="userSpaceOnUse"
+    colorInterpolationFilters="sRGB"
+  >
+    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+    <feColorMatrix
+      in="SourceAlpha"
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+      result="hardAlpha"
+    />
+    <feMorphology radius="16" operator="erode" in="SourceAlpha" result="effect1_dropShadow_77002_14831" />
+    <feOffset dy="32" />
+    <feGaussianBlur stdDeviation="12" />
+    <feComposite in2="hardAlpha" operator="out" />
+    <feColorMatrix
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.4 0"
+    />
+    <feBlend mode="multiply" in2="BackgroundImageFix" result="effect1_dropShadow_77002_14831" />
+    <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_77002_14831" result="shape" />
+    <feColorMatrix
+      in="SourceAlpha"
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+      result="hardAlpha"
+    />
+    <feOffset />
+    <feGaussianBlur stdDeviation="4" />
+    <feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1" />
+    <feColorMatrix
+      type="matrix"
+      values="0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0.25 0"
+    />
+    <feBlend mode="normal" in2="shape" result="effect2_innerShadow_77002_14831" />
+  </filter>
+  <filter
+    id="filter7_di_77002_14831"
+    x="131"
+    y="130"
+    width="76"
+    height="104"
+    filterUnits="userSpaceOnUse"
+    colorInterpolationFilters="sRGB"
+  >
+    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+    <feColorMatrix
+      in="SourceAlpha"
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+      result="hardAlpha"
+    />
+    <feMorphology radius="16" operator="erode" in="SourceAlpha" result="effect1_dropShadow_77002_14831" />
+    <feOffset dy="32" />
+    <feGaussianBlur stdDeviation="12" />
+    <feComposite in2="hardAlpha" operator="out" />
+    <feColorMatrix
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.4 0"
+    />
+    <feBlend mode="multiply" in2="BackgroundImageFix" result="effect1_dropShadow_77002_14831" />
+    <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_77002_14831" result="shape" />
+    <feColorMatrix
+      in="SourceAlpha"
+      type="matrix"
+      values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+      result="hardAlpha"
+    />
+    <feOffset />
+    <feGaussianBlur stdDeviation="4" />
+    <feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1" />
+    <feColorMatrix
+      type="matrix"
+      values="0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0 0.972549 0 0 0 0.25 0"
+    />
+    <feBlend mode="normal" in2="shape" result="effect2_innerShadow_77002_14831" />
+  </filter>
+  <clipPath id="bgblur_12_77002_14831_clip_path" transform="translate(-131 -130)">
+    <rect x="143" y="142" width="52" height="52" rx="26" />
+  </clipPath>
+  <radialGradient
+    id="paint0_radial_77002_14831"
+    cx="0"
+    cy="0"
+    r="1"
+    gradientUnits="userSpaceOnUse"
+    gradientTransform="translate(169 168) rotate(90) scale(168 169)"
+  >
+    <stop stopColor="#D9D9D9" />
+    <stop offset="1" stopColor="#737373" stopOpacity="0" />
+  </radialGradient>
+  <linearGradient
+    id="paint5_linear_77002_14831"
+    x1="169"
+    y1="142"
+    x2="191.621"
+    y2="199.102"
+    gradientUnits="userSpaceOnUse"
+  >
+    <stop stopColor="white" stopOpacity="0.4" />
+    <stop offset="0.4" stopColor="white" stopOpacity="0.01" />
+    <stop offset="0.6" stopColor="white" stopOpacity="0.01" />
+    <stop offset="1" stopColor="white" stopOpacity="0.1" />
+  </linearGradient>
+  <clipPath id="clip0_77002_14831">
+    <rect width="338" height="336" rx="168" fill="white" />
+  </clipPath>
+  <clipPath id="clip3_77002_14831">
+    <rect width="30" height="30" fill="white" transform="translate(109 75)" />
+  </clipPath>
+  <clipPath id="clip5_77002_14831">
+    <rect width="32" height="32" fill="white" transform="translate(198 74)" />
+  </clipPath>
+  <clipPath id="clip8_77002_14831">
+    <rect width="28" height="28" fill="white" transform="translate(200 232)" />
+  </clipPath>
+  <clipPath id="clip10_77002_14831">
+    <rect width="26" height="26" fill="white" transform="translate(111 233)" />
+  </clipPath>
+  <clipPath id="clip11_77002_14831">
+    <rect x="139" y="138" width="60" height="60" rx="30" fill="white" />
+  </clipPath>
+  <clipPath id="clip13_77002_14831">
+    <rect width="33" height="22" fill="white" transform="translate(152.5 157)" />
+  </clipPath>
+<image id="image0_77002_14831" width="300" height="290" preserveAspectRatio="none" href="data:image/png;base64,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"/>
+</defs>
+</svg>
+
+================================================================================================================
+
+    
+=========================================================

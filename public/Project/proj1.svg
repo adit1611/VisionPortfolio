@@ -1,0 +1,240 @@
+<svg viewBox="0 0 1024 640" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg" style="background: #1b2024; font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <!-- Window Drop Shadow -->
+    <filter id="cp-window-shadow" x="30" y="15" width="964" height="610" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="24" stdDeviation="30" flood-color="#000000" flood-opacity="0.65" />
+      <feDropShadow dx="0" dy="4" stdDeviation="10" flood-color="#000000" flood-opacity="0.4" />
+    </filter>
+
+    <!-- Sidebar Active Item Gradient -->
+    <linearGradient id="cp-active-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#143c33" />
+      <stop offset="60%" stop-color="#0e2a24" />
+      <stop offset="100%" stop-color="#091b17" stop-opacity="0.3" />
+    </linearGradient>
+
+    <!-- Card 1 Green Border Gradient -->
+    <linearGradient id="cp-card-green-border" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#064e3b" stop-opacity="0.2" />
+    </linearGradient>
+
+    <!-- Card 2 Amber Border Gradient -->
+    <linearGradient id="cp-card-amber-border" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#78350f" stop-opacity="0.2" />
+    </linearGradient>
+
+    <!-- Card 3 Cyan Border Gradient -->
+    <linearGradient id="cp-card-cyan-border" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#164e63" stop-opacity="0.2" />
+    </linearGradient>
+
+    <!-- Card/Table Base Fill -->
+    <linearGradient id="cp-surface-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0a1715" />
+      <stop offset="100%" stop-color="#071210" />
+    </linearGradient>
+  </defs>
+
+  <!-- ================= WINDOW CONTAINER ================= -->
+  <g filter="url(#cp-window-shadow)">
+    <!-- Main Window Background -->
+    <rect x="72" y="48" width="880" height="536" rx="14" fill="#071312" stroke="#162b27" stroke-width="1.2" />
+
+    <!-- Browser Titlebar -->
+    <path d="M 72 62 A 14 14 0 0 1 86 48 L 938 48 A 14 14 0 0 1 952 62 L 952 86 L 72 86 Z" fill="#091514" />
+    <line x1="72" y1="86" x2="952" y2="86" stroke="#142623" stroke-width="1" />
+
+    <!-- macOS Traffic Light Buttons -->
+    <circle cx="98" cy="67" r="5" fill="#ef4444" />
+    <circle cx="114" cy="67" r="5" fill="#f59e0b" />
+    <circle cx="130" cy="67" r="5" fill="#10b981" />
+
+    <!-- Top Navigation Icons -->
+    <rect x="156" y="61" width="12" height="12" rx="2" stroke="#607671" stroke-width="1.2" fill="none" />
+    <line x1="160" y1="61" x2="160" y2="73" stroke="#607671" stroke-width="1.2" />
+
+    <path d="M 184 64 L 180 67 L 184 70" stroke="#607671" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <path d="M 194 64 L 198 67 L 194 70" stroke="#3d4f4b" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+
+    <!-- Address Bar -->
+    <rect x="290" y="55" width="440" height="24" rx="6" fill="#0e1f1c" stroke="#16312c" stroke-width="1" />
+    <path d="M 398 68 L 398 65 C 398 63.5 399.5 62 401 62 C 402.5 62 404 63.5 404 65 L 404 68 Z" stroke="#627a75" stroke-width="1" fill="none" />
+    <rect x="396" y="67" width="10" height="7" rx="1.5" fill="#627a75" />
+    <text x="412" y="71.5" fill="#88a19c" font-size="10.5" letter-spacing="0.2">carepulse.health/admin/dashboard</text>
+
+    <!-- Reload Icon -->
+    <path d="M 646 64 A 4 4 0 1 1 642 68" stroke="#627a75" stroke-width="1.2" fill="none" stroke-linecap="round" />
+    <polyline points="646,62 646,65 643,65" stroke="#627a75" stroke-width="1.2" fill="none" />
+
+    <!-- Window Share and Tabs Icons -->
+    <path d="M 798 65 L 798 72 M 794 68 L 802 68 M 798 61 L 798 65" stroke="#627a75" stroke-width="1.2" stroke-linecap="round" />
+    <rect x="826" y="62" width="10" height="10" rx="2" stroke="#627a75" stroke-width="1.2" fill="none" />
+    <line x1="831" y1="64" x2="831" y2="70" stroke="#627a75" stroke-width="1.2" />
+    <line x1="828" y1="67" x2="834" y2="67" stroke="#627a75" stroke-width="1.2" />
+    <rect x="850" y="61" width="10" height="10" rx="2" stroke="#627a75" stroke-width="1.2" fill="none" />
+    <rect x="853" y="64" width="10" height="10" rx="2" stroke="#627a75" stroke-width="1" fill="#091514" />
+
+    <!-- ================= LEFT SIDEBAR ================= -->
+    <rect x="72" y="87" width="170" height="496" fill="#071312" />
+    <line x1="242" y1="87" x2="242" y2="584" stroke="#122521" stroke-width="1" />
+
+    <!-- Logo -->
+    <g transform="translate(90, 114)">
+      <rect x="0" y="0" width="22" height="22" rx="6" fill="#0a2e26" stroke="#10b981" stroke-width="1" />
+      <path d="M 4 11 L 7 11 L 9 7 L 12 15 L 14 9 L 16 11 L 18 11" stroke="#2dd4bf" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      <text x="29" y="15.5" fill="#ffffff" font-size="14" font-weight="700" letter-spacing="-0.3">CarePulse</text>
+    </g>
+
+    <!-- 1. Overview (Active) -->
+    <rect x="84" y="152" width="144" height="34" rx="8" fill="url(#cp-active-grad)" stroke="#1a4d41" stroke-width="1" />
+    <g transform="translate(96, 161)">
+      <rect x="0" y="0" width="6" height="6" rx="1.5" fill="#2dd4bf" />
+      <rect x="8" y="0" width="6" height="6" rx="1.5" fill="#2dd4bf" opacity="0.6" />
+      <rect x="0" y="8" width="6" height="6" rx="1.5" fill="#2dd4bf" opacity="0.6" />
+      <rect x="8" y="8" width="6" height="6" rx="1.5" fill="#2dd4bf" />
+      <text x="22" y="11.5" fill="#ffffff" font-size="12" font-weight="600">Overview</text>
+    </g>
+
+    <!-- 2. Appointments -->
+    <g transform="translate(96, 204)" opacity="0.75">
+      <rect x="0" y="1" width="13" height="12" rx="2.5" stroke="#7e948f" stroke-width="1.3" fill="none" />
+      <line x1="0" y1="5" x2="13" y2="5" stroke="#7e948f" stroke-width="1.2" />
+      <circle cx="4" cy="8" r="0.8" fill="#7e948f" />
+      <circle cx="9" cy="8" r="0.8" fill="#7e948f" />
+      <text x="22" y="11" fill="#9db1ac" font-size="12" font-weight="500">Appointments</text>
+    </g>
+
+    <!-- 3. Patients -->
+    <g transform="translate(96, 240)" opacity="0.75">
+      <circle cx="5" cy="4" r="3" stroke="#7e948f" stroke-width="1.3" fill="none" />
+      <path d="M 1 13 C 1 10 3 9 5 9 C 7 9 9 10 9 13" stroke="#7e948f" stroke-width="1.3" fill="none" />
+      <circle cx="10" cy="4" r="2.2" stroke="#7e948f" stroke-width="1" fill="none" />
+      <path d="M 8.5 12 C 8.5 10.5 9.5 9.8 11 9.8 C 12 9.8 13 10.5 13 12" stroke="#7e948f" stroke-width="1" fill="none" />
+      <text x="22" y="11" fill="#9db1ac" font-size="12" font-weight="500">Patients</text>
+    </g>
+
+    <!-- 4. Doctors -->
+    <g transform="translate(96, 276)" opacity="0.75">
+      <circle cx="6" cy="4" r="3" stroke="#7e948f" stroke-width="1.3" fill="none" />
+      <path d="M 2 13 C 2 10 4 9 6 9 C 8 9 10 10 10 13" stroke="#7e948f" stroke-width="1.3" fill="none" />
+      <line x1="12" y1="7" x2="12" y2="11" stroke="#7e948f" stroke-width="1.2" stroke-linecap="round" />
+      <line x1="10" y1="9" x2="14" y2="9" stroke="#7e948f" stroke-width="1.2" stroke-linecap="round" />
+      <text x="22" y="11" fill="#9db1ac" font-size="12" font-weight="500">Doctors</text>
+    </g>
+
+    <!-- Settings and Help -->
+    <g transform="translate(96, 326)" opacity="0.75">
+      <circle cx="6" cy="6" r="4.5" stroke="#7e948f" stroke-width="1.3" fill="none" />
+      <circle cx="6" cy="6" r="1.8" fill="#7e948f" />
+      <text x="22" y="10" fill="#9db1ac" font-size="12" font-weight="500">Settings</text>
+    </g>
+
+    <g transform="translate(96, 360)" opacity="0.75">
+      <circle cx="6" cy="6" r="5" stroke="#7e948f" stroke-width="1.3" fill="none" />
+      <text x="6" y="9" fill="#7e948f" font-size="9" font-weight="bold" text-anchor="middle">?</text>
+      <text x="22" y="10" fill="#9db1ac" font-size="12" font-weight="500">Help</text>
+    </g>
+
+    <!-- ================= MAIN CONTENT AREA ================= -->
+    <text x="264" y="125" fill="#f8fafc" font-size="19" font-weight="700" letter-spacing="-0.3">Healthcare Management Dashboard</text>
+    <text x="264" y="144" fill="#677e79" font-size="11.5">Manage schedules and patient registrations.</text>
+
+    <!-- 1. Total Appointments Card -->
+    <g transform="translate(264, 166)">
+      <rect x="0" y="0" width="182" height="84" rx="10" fill="#081b18" stroke="url(#cp-card-green-border)" stroke-width="1.2" />
+      <text x="16" y="27" fill="#78928c" font-size="10.5" font-weight="500">Total Appointments</text>
+      <text x="16" y="61" fill="#ffffff" font-size="24" font-weight="800" letter-spacing="-0.5">1,248</text>
+      <path d="M 94 54 L 102 46 M 102 46 L 96 46 M 102 46 L 102 52" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      <rect x="140" y="18" width="26" height="26" rx="6" fill="#0f3429" />
+      <rect x="146" y="24" width="14" height="13" rx="2" stroke="#10b981" stroke-width="1.2" fill="none" />
+      <line x1="146" y1="28" x2="160" y2="28" stroke="#10b981" stroke-width="1" />
+    </g>
+
+    <!-- 2. Pending Approvals Card -->
+    <g transform="translate(460, 166)">
+      <rect x="0" y="0" width="182" height="84" rx="10" fill="#0b1a16" stroke="url(#cp-card-amber-border)" stroke-width="1.2" />
+      <text x="16" y="27" fill="#8b8969" font-size="10.5" font-weight="500">Pending Approvals</text>
+      <text x="16" y="61" fill="#eab308" font-size="24" font-weight="800" letter-spacing="-0.5">42</text>
+      <rect x="140" y="18" width="26" height="26" rx="6" fill="#2d2310" />
+      <circle cx="153" cy="31" r="7" stroke="#f59e0b" stroke-width="1.2" fill="none" />
+      <polyline points="153,27 153,31 156,33" stroke="#f59e0b" stroke-width="1.2" stroke-linecap="round" />
+    </g>
+
+    <!-- 3. Registered Patients Card -->
+    <g transform="translate(656, 166)">
+      <rect x="0" y="0" width="182" height="84" rx="10" fill="#081a1a" stroke="url(#cp-card-cyan-border)" stroke-width="1.2" />
+      <text x="16" y="27" fill="#6f8f90" font-size="10.5" font-weight="500">Registered Patients</text>
+      <text x="16" y="61" fill="#ffffff" font-size="24" font-weight="800" letter-spacing="-0.5">3,890</text>
+      <rect x="140" y="18" width="26" height="26" rx="6" fill="#0e2a30" />
+      <circle cx="153" cy="28" r="3.2" stroke="#06b6d4" stroke-width="1.2" fill="none" />
+      <path d="M 148 37 C 148 34 150 33 153 33 C 156 33 158 34 158 37" stroke="#06b6d4" stroke-width="1.2" fill="none" />
+    </g>
+
+    <!-- ================= APPOINTMENTS TABLE CARD ================= -->
+    <g transform="translate(264, 270)">
+      <rect x="0" y="0" width="574" height="258" rx="10" fill="url(#cp-surface-grad)" stroke="#122824" stroke-width="1.2" />
+
+      <!-- Section Title -->
+      <text x="16" y="30" fill="#f1f5f9" font-size="13.5" font-weight="700">Recent Appointments and Schedules</text>
+
+      <!-- Table Column Headers -->
+      <g transform="translate(16, 56)" fill="#5e7570" font-size="10" font-weight="500">
+        <text x="4" y="0">Patient</text>
+        <text x="120" y="0">Doctor / Department</text>
+        <text x="268" y="0">Date and Time</text>
+        <text x="396" y="0">Status</text>
+        <text x="496" y="0">Action</text>
+      </g>
+      <line x1="16" y1="66" x2="558" y2="66" stroke="#112521" stroke-width="1" />
+
+      <!-- ROW 1: Vikram Mehta -->
+      <g transform="translate(16, 92)">
+        <text x="4" y="0" fill="#e2e8f0" font-size="11" font-weight="500">Vikram Mehta</text>
+        <text x="120" y="0" fill="#809590" font-size="11">Dr. Sharma (Cardio)</text>
+        <text x="268" y="0" fill="#c4d5d1" font-size="10.5">Oct 20, 10:30 AM</text>
+        <rect x="388" y="-12" width="68" height="20" rx="10" fill="#08231c" stroke="#10b981" stroke-width="0.9" />
+        <text x="422" y="1.5" fill="#34d399" font-size="9.5" font-weight="600" text-anchor="middle">Confirmed</text>
+        <text x="510" y="0" fill="#94a3b8" font-size="10.5" text-anchor="middle">Cancel</text>
+      </g>
+      <line x1="16" y1="110" x2="558" y2="110" stroke="#0e1f1c" stroke-width="1" />
+
+      <!-- ROW 2: Ananya Iyer -->
+      <g transform="translate(16, 136)">
+        <text x="4" y="0" fill="#e2e8f0" font-size="11" font-weight="500">Ananya Iyer</text>
+        <text x="120" y="0" fill="#809590" font-size="11">Dr. Rao (Neurology)</text>
+        <text x="268" y="0" fill="#c4d5d1" font-size="10.5">Oct 20, 11:45 AM</text>
+        <rect x="388" y="-12" width="56" height="20" rx="10" fill="#241d0c" stroke="#d97706" stroke-width="0.9" />
+        <text x="416" y="1.5" fill="#fbbf24" font-size="9.5" font-weight="600" text-anchor="middle">Pending</text>
+        <text x="510" y="0" fill="#e2e8f0" font-size="10.5" font-weight="500" text-anchor="middle">Approve</text>
+      </g>
+      <line x1="16" y1="154" x2="558" y2="154" stroke="#0e1f1c" stroke-width="1" />
+
+      <!-- ROW 3: Rajesh Kumar -->
+      <g transform="translate(16, 180)">
+        <text x="4" y="0" fill="#e2e8f0" font-size="11" font-weight="500">Rajesh Kumar</text>
+        <text x="120" y="0" fill="#809590" font-size="11">Dr. Verma (General)</text>
+        <text x="268" y="0" fill="#c4d5d1" font-size="10.5">Oct 21, 09:15 AM</text>
+        <rect x="388" y="-12" width="68" height="20" rx="10" fill="#08231c" stroke="#10b981" stroke-width="0.9" />
+        <text x="422" y="1.5" fill="#34d399" font-size="9.5" font-weight="600" text-anchor="middle">Confirmed</text>
+        <text x="510" y="0" fill="#94a3b8" font-size="10.5" text-anchor="middle">Cancel</text>
+      </g>
+      <line x1="16" y1="198" x2="558" y2="198" stroke="#0e1f1c" stroke-width="1" />
+
+      <!-- ROW 4: Pooja Patel -->
+      <g transform="translate(16, 224)">
+        <text x="4" y="0" fill="#e2e8f0" font-size="11" font-weight="500">Pooja Patel</text>
+        <text x="120" y="0" fill="#809590" font-size="11">Dr. Sharma (Cardio)</text>
+        <text x="268" y="0" fill="#c4d5d1" font-size="10.5">Oct 21, 02:00 PM</text>
+        <rect x="388" y="-12" width="68" height="20" rx="10" fill="#0b232c" stroke="#0284c7" stroke-width="0.9" />
+        <text x="422" y="1.5" fill="#38bdf8" font-size="9.5" font-weight="600" text-anchor="middle">Scheduled</text>
+        <text x="510" y="0" fill="#94a3b8" font-size="10.5" text-anchor="middle">Cancel</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Accent 4-point star -->
+  <path d="M 920 545 Q 920 557 932 557 Q 920 557 920 569 Q 920 557 908 557 Q 920 557 920 545 Z" fill="#475569" opacity="0.6" />
+</svg>
