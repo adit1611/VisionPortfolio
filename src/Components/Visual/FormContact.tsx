@@ -30,7 +30,9 @@ function FormContact() {
         body: JSON.stringify(formData),
       })
 
-      const data = await response.json()
+      const data: { ok?: boolean; error?: string } = await response
+        .json()
+        .catch(() => ({}))
 
       if (!response.ok) {
         throw new Error(data.error || 'Failed to send your query.')
