@@ -20,8 +20,8 @@ export async function sendMailjetEmail({
   socialmedia,
   message,
 }: ContactPayload) {
-  const publicKey = process.env.MJ_APIKEY_PUBLIC;
-  const privateKey = process.env.MJ_APIKEY_PRIVATE;
+  const publicKey = process.env.METJET_APIKEY_PUBLIC;
+  const privateKey = process.env.METJET_APIKEY_PRIVATE;
   const receiverEmail = process.env.CONTACT_RECEIVER_EMAIL;
 
   if (!publicKey || !privateKey || !receiverEmail) {
