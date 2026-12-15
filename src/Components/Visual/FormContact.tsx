@@ -24,7 +24,7 @@ function FormContact() {
     setStatus(null)
 
     try {
-      const response = await fetch('/api/contact', {
+      const response = await fetch('/api/NEWMAIL', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
